@@ -1,76 +1,237 @@
-# Mayomix API
+# MayoMix API
 
-Mayomix is a backend for a music-review and social app inspired by Letterboxd, built around albums, songs, and personal music taste.
+**The backend powering MayoMix — a music discovery and social review platform.**
 
-The API lets users create profiles, build curated taste lists, review albums, discover users, connect with other users, and view a review activity feed from accepted connections. Music metadata is provided by MusicBrainz, while album artwork is sourced from the Cover Art Archive.
+MayoMix is a music-focused social platform inspired by [Letterboxd](https://letterboxd.com/). It allows users to discover music, build curated taste lists, review albums, connect with other listeners, and explore what their connections are listening to.
 
-The project is intentionally designed as a learning-oriented backend: it demonstrates authentication, database modeling, validation, migrations, testing, external API integration, caching, and request pacing in a single application.
+This repository contains the FastAPI backend responsible for authentication, user management, music metadata integration, reviews, taste lists, connections, and activity feeds.
 
-> This repository contains the backend API. The frontend is a separate project.
+The frontend is maintained separately in [mayomix-f](https://github.com/ammarbhat/mayomix-f).
+
+---
 
 ## Features
 
-- JWT authentication with Argon2 password hashing.
-- User registration, profile editing, public profiles, username search, and account deletion.
-- User profiles with favorite genres and profile metadata.
-- Curated taste lists for top songs, albums, artists, and genres, plus rotating songs and albums.
-- Album reviews with a 1–10 rating and up to 400 characters of review text.
+### Authentication and user management
+- JWT-based authentication using OAuth2 password flow.
+- Secure password hashing with Argon2.
+- User registration, login, and account deletion.
+- Profile editing and public user profiles.
+- Username search.
+- Password changes with current-password verification.
+- Protected resources with authenticated user identification.
+
+### Music discovery
+- Search for albums, artists, and songs using the MusicBrainz API.
+- Retrieve detailed album metadata.
+- Fetch album tracklists and recording information.
+- Album artwork integration through the Cover Art Archive.
+- Album metadata caching to reduce unnecessary external requests.
+
+### Reviews and ratings
+- Album reviews with ratings from 1–10.
+- Review descriptions up to 400 characters.
 - One review per user per album.
-- Connection requests, acceptance/decline, removal, connection lists, and connection-status lookup.
-- Activity feed containing reviews from the current user and accepted connections.
-- MusicBrainz-backed search for albums, artists, and songs.
-- Album detail lookup with Cover Art Archive artwork lookup.
-- SQLite-backed caching for album metadata.
-- A shared MusicBrainz request gate that serializes and spaces outbound requests by roughly one second.
-- Alembic migrations and a pytest suite using isolated in-memory SQLite.
+- Review creation, editing, and deletion.
+- Public user and album review collections.
+- Top-rated album aggregation.
 
-## Tech stack
+### Personal taste
+- Curated ranked lists of albums, artists, songs, and genres.
+- Ranked entries with individual categories.
+- Liked music entries.
+- Validation of ranking limits and duplicate entries.
 
-| Area | Technology |
-| --- | --- |
-| API framework | FastAPI |
-| ORM / database access | SQLAlchemy 2.0 |
-| Database | SQLite |
+### Social features
+- Send and manage connection requests.
+- Accept and remove connections.
+- View pending and sent requests.
+- Check connection status.
+- Browse an activity feed containing reviews from connected users.
+
+### Infrastructure and reliability
+- SQLAlchemy 2.0 database models.
+- Alembic database migrations.
+- Docker-based deployment.
+- Structured request logging.
+- Request IDs for request tracing.
+- Slow-request warnings.
+- Global exception handling.
+- Better Stack log integration.
+- Database health checks.
+- Pytest-based automated testing.
+
+---
+
+## Tech Stack
+
+| Component | Technology |
+|---|---|
+| Backend framework | FastAPI |
+| Language | Python 3.14+ |
+| ORM | SQLAlchemy 2.0 |
+| Database | PostgreSQL / SQLite |
 | Migrations | Alembic |
 | Validation | Pydantic |
-| Authentication | PyJWT / JWT |
-| Password hashing | pwdlib + Argon2 |
-| HTTP client | httpx |
-| Testing | pytest + FastAPI TestClient |
-| Package / environment management | uv |
-| Configuration | pydantic-settings / `.env` |
-| Music metadata | MusicBrainz |
+| Authentication | JWT / OAuth2 |
+| Password hashing | pwdlib / Argon2 |
+| HTTP client | HTTPX |
+| External music data | MusicBrainz |
 | Album artwork | Cover Art Archive |
+| Testing | Pytest |
+| Package management | uv |
+| Containerization | Docker |
+| Logging | Python logging / Better Stack |
 
-## Project structure
+---
+
+## Architecture
+
+MayoMix follows a resource-oriented API architecture, with separate routers responsible for different application domains.
 
 ```text
 mayomix/
-├── alembic/             # database migrations
+│
+├── alembic/
+│   ├── versions/
+│   └── env.py
+│
+├── docs/
+│   ├── DEVNOTE.md
+│   ├── PRIVACY_POLICY.md
+│   └── TERMS_OF_SERVICE.md
+│
 ├── src/
-│   ├── routers/         # API resource areas
-│   ├── config.py        # environment-backed application settings
-│   ├── database.py      # engine, session, and DB dependency
-│   ├── dependencies.py  # authentication and shared helpers
-│   ├── models.py        # SQLAlchemy models
-│   ├── schemas.py       # Pydantic request/response models
-│   └── main.py          # FastAPI app, middleware, handlers, router registration
-├── tests/               # API tests
+│   ├── routers/
+│   │   ├── auth.py
+│   │   ├── users.py
+│   │   ├── music.py
+│   │   ├── reviews.py
+│   │   ├── taste.py
+│   │   ├── connections.py
+│   │   ├── activity.py
+│   │   ├── health.py
+│   │   └── docs.py
+│   │
+│   ├── config.py
+│   ├── database.py
+│   ├── dependencies.py
+│   ├── logger.py
+│   ├── models.py
+│   ├── schemas.py
+│   └── main.py
+│
+├── tests/
+│
+├── alembic.ini
+├── Dockerfile
 ├── pyproject.toml
 └── uv.lock
 ```
 
-## Getting started
+### Database design
+
+The application separates user-owned data from externally sourced music metadata.
+
+The main database entities include:
+
+- **User:** Account information, credentials, profile details, and favorite genres.
+- **Review:** Album ratings and written reviews associated with users.
+- **TasteEntry:** Ranked music entries and liked items.
+- **Connection:** User-to-user connection requests and accepted connections.
+- **CachedEntity:** Cached album metadata indexed by MusicBrainz ID.
+
+MusicBrainz identifiers (MBIDs) are used to reference external music entities rather than maintaining a complete local music catalog.
+
+Database constraints enforce important application invariants, including unique usernames, unique emails, duplicate review prevention, and unique taste-list rankings.
+
+---
+
+## Key Engineering Decisions
+
+### 1. Authentication and resource ownership
+
+MayoMix uses OAuth2 password authentication with JWT access tokens.
+
+Passwords are hashed using Argon2 through `pwdlib`.
+
+Authenticated users are identified through the JWT bearer token. Protected endpoints derive the current user from the token rather than trusting user IDs supplied by the client.
+
+The token subject contains the authenticated user's database ID.
+
+### 2. SQLAlchemy 2.0
+
+Database models use SQLAlchemy's modern declarative mapping style:
+
+- `Mapped`
+- `mapped_column`
+- Declarative models
+- `select()` statements
+
+Database constraints are used as a second layer of protection beyond application-level validation.
+
+### 3. External API integration
+
+MusicBrainz provides the music metadata used throughout the application.
+
+The backend integrates with:
+
+- MusicBrainz for album, artist, and recording information.
+- Cover Art Archive for album artwork.
+
+External requests are performed using HTTPX.
+
+MusicBrainz requests pass through a shared asynchronous semaphore and request pacing mechanism, which serializes outbound requests and maintains approximately one second between requests.
+
+### 4. Metadata caching
+
+Album metadata is cached in the database using its MusicBrainz ID as the cache key.
+
+The cache has a 13-day time-to-live (TTL).
+
+This reduces repeated metadata requests and provides a fallback to previously cached album information when upstream requests fail.
+
+### 5. Database migrations
+
+Alembic manages database schema changes.
+
+Models are maintained separately from migration history, allowing schema changes to be reviewed and applied consistently across environments.
+
+### 6. Request logging and observability
+
+The application uses Python's standard logging infrastructure with a Better Stack integration.
+
+HTTP middleware generates a unique UUID request ID for every request.
+
+Request logs include:
+
+- Request ID
+- HTTP method
+- Request path
+- Response status code
+- Processing time
+
+Requests taking longer than four seconds are logged as warnings.
+
+Database health failures are logged as errors.
+
+Global exception handlers provide consistent responses for database integrity conflicts and unexpected server exceptions.
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.14+
+- Python 3.14 or later
 - [uv](https://docs.astral.sh/uv/)
+- PostgreSQL or SQLite
 
 ### 1. Clone the repository
 
 ```bash
 git clone https://github.com/ammarbhat/mayomix.git
+
 cd mayomix
 ```
 
@@ -82,33 +243,37 @@ uv sync
 
 ### 3. Configure environment variables
 
-There is no committed `.env.example` file at present. Create a `.env` file in the project root.
+Create a `.env` file in the project root.
 
-| Variable | Purpose |
-| --- | --- |
+| Variable | Description |
+|---|---|
 | `DATABASE_URL` | SQLAlchemy database connection URL |
-| `SECRET_KEY` | Secret used to sign JWTs |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime in minutes |
+| `SECRET_KEY` | JWT signing secret |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime |
 | `ALGORITHM` | JWT signing algorithm |
-| `ORIGINS` | Allowed CORS origins |
-| `MUSICBRAINZ_USER_AGENT` | Identifying User-Agent sent to MusicBrainz |
-| `BETTER_STACK_TOKEN` | Your Better Stack token for logging |
-| `BETTER_STACK_HOST` | Your Better Stack host for logging |
+| `ORIGINS` | Allowed frontend origins |
+| `MUSICBRAINZ_USER_AGENT` | MusicBrainz application identification |
+| `BETTER_STACK_TOKEN` | Better Stack source token |
+| `BETTER_STACK_HOST` | Better Stack ingestion host |
 
 Example configuration:
 
-```dotenv
+```env
 DATABASE_URL=sqlite:///./mayomix.db
-SECRET_KEY=replace-with-a-long-random-secret
+SECRET_KEY=your-long-random-secret
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ALGORITHM=HS256
-ORIGINS=["http://localhost:5173"]
-MUSICBRAINZ_USER_AGENT=Mayo-Mix/0.1 (your-contact@example.com)
-BETTER_STACK_TOKEN=yourtoken
-BETTER_STACK_host=yourhost
+ORIGINS=http://localhost:5173
+MUSICBRAINZ_USER_AGENT=MayoMix/1.0 (contact@example.com)
+BETTER_STACK_TOKEN=your-token
+BETTER_STACK_HOST=your-host
 ```
 
-Replace the example values with your own. Use a long, random secret and never commit real secrets. Set `ORIGINS` to the origin(s) used by your frontend.
+Replace the example values with your own credentials.
+
+**Important:** The current configuration declares `ORIGINS` as a string and passes it directly to FastAPI's CORS middleware. For multiple origins, configure this setting and its parsing appropriately before deployment.
+
+Never commit your `.env` file or expose your JWT signing secret.
 
 ### 4. Apply database migrations
 
@@ -116,22 +281,19 @@ Replace the example values with your own. Use a long, random secret and never co
 uv run alembic upgrade head
 ```
 
-The migration chain includes the `cached_album` table. When you change database models, generate and review an Alembic migration before applying the change to another environment.
+This creates or upgrades the database schema to the latest migration.
 
-### 5. Run the development server
+### 5. Start the development server
 
 ```bash
 uv run fastapi dev
 ```
 
-By default, the API is available at `http://127.0.0.1:8000`.
+The API will be available at:
 
-Interactive documentation:
-
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
-
-The generated OpenAPI documentation is the authoritative reference for endpoint request and response schemas.
+```text
+http://127.0.0.1:8000
+```
 
 ### 6. Run tests
 
@@ -139,98 +301,132 @@ The generated OpenAPI documentation is the authoritative reference for endpoint 
 uv run pytest
 ```
 
-Tests use an in-memory SQLite database and FastAPI dependency overrides, keeping test data isolated from the development database.
+---
 
-## API overview
+## API Documentation
 
-| Area | Purpose |
-| --- | --- |
-| Authentication | Login and JWT issuance |
-| Users | Registration, own profile, public profiles, username search, editing, and account deletion |
-| Taste | Curated ranked lists, rotation lists, and liked entries |
-| Reviews | Create, read, edit, delete, and list album/user reviews |
-| Connections | Send, accept, decline, remove, and inspect connection requests and status |
-| Activity | Review feed from the current user and accepted connections |
-| Music | MusicBrainz search and album metadata/artwork lookup |
-| Health | Database connectivity check |
+FastAPI provides interactive API documentation.
 
-See `/docs` for the complete endpoint contract, request schemas, query parameters, and response shapes.
+Once the server is running:
 
-### Selected endpoint behavior
+| Documentation | URL |
+|---|---|
+| Swagger UI | `/docs` |
+| ReDoc | `/redoc` |
+| OpenAPI schema | `/openapi.json` |
 
-- `GET /users/search?username=<substring>` searches usernames by substring and returns up to 20 matching users.
-- `GET /connections/me/status/{username}` reports the current user's connection state with that username. Possible values include `not_found`, `pending_sent`, `pending_recieved`, and `connected`; an unknown username returns 404. Note that `pending_recieved` is the current spelling in the API response.
-- `GET /search/albums` is protected and defaults to 15 results, with a limit range of 1–24.
-- `GET /search/artists` is public and defaults to 6 results, with a limit range of 1–24.
-- `GET /search/songs` is public and defaults to 10 results, with a limit range of 1–24.
-- Album reviews use a rating from 1 to 10 and review text of up to 400 characters.
-- Review and activity feeds support `limit` and `offset` pagination. Some empty result pages may return 404 rather than an empty list.
+### API Resource Overview
 
-Use `/docs` to confirm exact methods, authentication requirements, payloads, and response schemas.
+| Resource | Base path | Responsibility |
+|---|---|---|
+| Authentication | `/token` | Login and token generation |
+| Users | `/users` | Registration, profiles, search, and account management |
+| Music search | `/search` | Album, artist, and song discovery |
+| Albums | `/albums` | Album details and reviews |
+| Reviews | `/users/me/reviews` | Review management |
+| Taste | `/users/me/taste` | Personal music collections |
+| Connections | `/connections` | Social connections and requests |
+| Activity | `/activity` | Connection activity feed |
+| Health | `/health` | Database connectivity |
 
-## Architecture and design decisions
+For exact request bodies, response schemas, authentication requirements, and query parameters, refer to the generated OpenAPI documentation.
 
-### Store MusicBrainz IDs instead of duplicating music metadata
+---
 
-The application stores MusicBrainz IDs (MBIDs) for user-owned music references instead of maintaining local album, artist, and song catalogs. This keeps the database focused on application-owned state while MusicBrainz remains the external source of music metadata.
+## Docker Deployment
 
-The trade-off is dependence on an external service, so the API uses caching for album lookups and defensive handling around upstream requests.
+MayoMix includes a Dockerfile for containerized deployment.
 
-### Derive ownership from authentication
+The image uses Python 3.14 slim, with uv for dependency installation.
 
-For protected “my” resources, the current user is derived from the JWT bearer token. The client does not supply a user ID that the server trusts for ownership decisions.
+The Docker build:
 
-### Use database constraints as a correctness backstop
+1. Installs the project dependencies using the committed lockfile.
+2. Copies the application source, migrations, and documentation.
+3. Creates a non-root application user.
+4. Runs the application as that user.
 
-Validation at the API layer can provide user-friendly errors, while database constraints enforce important invariants. These include unique usernames and emails, unique taste ranks within a user/category, unique MBIDs within a user/category, and one review per user/album.
+On container startup, database migrations are applied before Uvicorn starts serving requests.
 
-### Use async where the work is I/O-bound
+### Build the image
 
-Endpoints that call MusicBrainz use `async def` so network I/O can be awaited. Most database-only endpoints use regular synchronous route handlers.
+```bash
+docker build -t mayomix-api .
+```
 
-### Pace MusicBrainz requests
+### Run the container
 
-Outbound MusicBrainz calls pass through a shared asynchronous gate. It serializes requests and spaces them by roughly one second, helping the app avoid sending requests too quickly.
+```bash
+docker run -p 10000:10000 \
+  --env-file .env \
+  mayomix-api
+```
 
-### Cache album metadata
+The container uses the `PORT` environment variable when provided, defaulting to port `10000`.
 
-Album metadata is stored in a SQLite-backed cache keyed by MBID, with a cache lifetime configured in the implementation. The cache path still has issues described below, so the current behavior should not be treated as fully optimized.
+For production deployments, provide the environment variables through your hosting platform's secret/configuration management and use a persistent PostgreSQL database.
 
-### Centralize database conflict handling
+---
 
-The FastAPI app registers a global `IntegrityError` handler that maps uncaught database integrity failures to HTTP 409 responses. Unexpected exceptions are mapped to a generic HTTP 500 response.
+## Testing
 
-Some router functions also catch `IntegrityError` locally and roll back. Because those exceptions are handled inside the route, they do not reach the global handler; a few paths may still return a success-shaped response after a failed write.
+The project uses pytest and FastAPI's testing utilities.
 
-### Keep the activity feed derived
+The test suite uses isolated database configuration and dependency overrides to avoid relying on the production database.
 
-The activity feed is built from reviews and accepted connections at request time instead of storing a separate copy of activity events. Reviews and connections remain the sources of truth.
+Run the full suite:
 
-## Current scope and limitations
+```bash
+uv run pytest
+```
 
-- The frontend is not included in this repository.
-- Production deployment and observability configuration are not included yet.
-- Pagination is implemented for reviews and activity but is not standardized across every collection endpoint.
-- MusicBrainz search results are returned in the upstream JSON shape rather than a custom normalized response schema.
-- Search results are not currently cached.
-- There is no password-reset, email-verification, refresh-token/revocation, password-change, or profile-image-upload flow yet.
+---
 
-## Roadmap
+## Current Limitations
 
-1. Build and integrate the frontend.
-2. Standardize the album detail response shape for cache hits and fresh fetches.
-3. Ensure failed database writes cannot return success responses.
-4. Standardize pagination and empty-collection response behavior.
-5. Add broader integration and edge-case tests for caching and external API failures.
-6. Add production deployment, configuration, and observability.
-7. Introduce normalized response schemas where they improve frontend integration.
-8. Continue moving remaining database queries toward SQLAlchemy 2.0-style `select()` usage.
+Some areas remain under development:
+
+- No email verification or password-reset workflow.
+- No JWT refresh-token or server-side token-revocation mechanism.
+- No profile-image upload service.
+- MusicBrainz search results are largely returned in their upstream response format.
+- Search results do not currently have a dedicated persistent cache.
+- Pagination and empty-result response conventions are not fully standardized.
+- Some legacy database queries still use SQLAlchemy's older query interface.
+- External API integrations could benefit from broader failure and edge-case testing.
+
+---
+
+## Future Improvements
+
+- Standardize API response structures.
+- Improve pagination consistency.
+- Expand integration and external-service failure tests.
+- Improve caching behavior and cache invalidation.
+- Continue migrating database queries to SQLAlchemy 2.0-style statements.
+- Improve database error handling consistency.
+- Expand security and authentication features.
+- Improve observability and request tracing.
+
+---
+
+## Related Repository
+
+**Frontend:** [ammarbhat/mayomix-f](https://github.com/ammarbhat/mayomix-f)
+
+The frontend is built with React 19, Vite, and TanStack Query and communicates with this API.
+
+---
 
 ## Credits
 
-- Music metadata: [MusicBrainz](https://musicbrainz.org/)
-- Album artwork: [Cover Art Archive](https://coverartarchive.org/)
+- [MusicBrainz](https://musicbrainz.org/) — Music metadata.
+- [Cover Art Archive](https://coverartarchive.org/) — Album artwork.
+- [FastAPI](https://fastapi.tiangolo.com/) — Backend framework.
+- [SQLAlchemy](https://www.sqlalchemy.org/) — Database toolkit and ORM.
+
+---
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
